@@ -1,42 +1,45 @@
-# 🛡️ AI-Powered PPE (Personal Protective Equipment) Compliance System
-> **A Real-Time Computer Vision & Deep Learning System for Automated Workplace Safety Monitoring**
+# PPE Detection with YOLO
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python)
-![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-000000?style=for-the-badge&logo=ultralytics)
-![PyQt6](https://img.shields.io/badge/PyQt6-GUI-41CD52?style=for-the-badge&logo=qt)
-![OpenCV](https://img.shields.io/badge/OpenCV-Computer%20Vision-5C3EE8?style=for-the-badge&logo=opencv)
+A Python desktop demo that runs a trained **YOLO object detection model** on a webcam feed. A **PyQt6** interface displays annotated frames and highlights labels associated with missing personal protective equipment.
 
-This project is an automated desktop compliance monitoring system designed for high-risk industrial environments such as construction sites and manufacturing plants. Powered by a custom-trained **YOLOv8** object detection model and a **PyQt6** desktop interface, the system inspects live video streams in real-time to ensure workers are wearing mandatory Personal Protective Equipment (PPE) such as hardhats and safety vests, immediately flagging non-compliance violations.
+## Features
 
----
+- Webcam capture and inference in a `QThread`, separate from the GUI thread.
+- Annotated video frames displayed through Qt signals.
+- A visual status panel and in-memory event list.
+- A supplied model at `models/best.pt` and a training notebook.
 
-## 🌟 Key Features
-
-- **Real-Time Object Detection:** Custom-trained **YOLOv8** model fine-tuned for high-accuracy detection of safety gear (hardhats, vests, masks) and safety violations.
-- **Multi-Threaded Architecture:** Complete separation of frame capture (`OpenCV`) and deep learning inference (`YOLOv8`) from the main GUI thread using `QThread`, ensuring a seamless, freeze-free UI experience.
-- **Dynamic Violation & Alarm Engine:** Immediate visual status changes (Red Hazard State vs. Green Safe State) and real-time logging upon detecting non-compliant personnel.
-- **Smart Event Log Filtering:** State-aware logging filter that eliminates redundant entries generated across high FPS rates (~30 FPS), protecting memory and storage usage.
-- **Asynchronous Signal/Slot Communication:** Asynchronous event-driven data flow between the detection engine and presentation layer using C++ backed `pyqtSignal`.
-
----
-
-## 🏗️ System Architecture
+## Architecture
 
 ```text
-       ┌────────────────────────┐
-       │     Live Video Feed    │
-       └───────────┬────────────┘
-                   │ (Frame / BGR)
-                   ▼
-       ┌────────────────────────┐
-       │ DetectionThread (CPU)  │ ◄─── YOLOv8 (models/best.pt)
-       └───────────┬────────────┘
-                   │ (pyqtSignal)
-                   ▼
-       ┌────────────────────────┐
-       │    PyQt6 GUI (Main)    │
-       ├────────────────────────┤
-       │ 1. BGR -> RGB Convert  │
-       │ 2. Video Rendering     │
-       │ 3. Alarm / Log Filter  │
-       └────────────────────────┘
+Webcam -> OpenCV frame capture -> YOLO inference
+                                   |
+                          Qt signals from worker
+                                   |
+                          PyQt6 video and status UI
+```
+
+`src/detector.py` loads the model, opens camera index `0`, runs inference with a confidence threshold of `0.4`, and emits frames and status information. `src/ui_main.py` manages the window, starts and stops the worker, and displays its output.
+
+## Run locally
+
+Use Python 3.10 or newer, a desktop environment, and an available webcam. From the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requierments.txt
+python src/ui_main.py
+```
+
+The dependency filename is intentionally shown as it exists in the repository: `requierments.txt`. Start from the repository root so `models/best.pt` resolves correctly. Use the interface's start and stop controls to manage capture.
+
+## Training
+
+[`notebooks/ppe-model-train.ipynb`](notebooks/ppe-model-train.ipynb) contains the training workflow. Its dataset paths refer to a Kaggle environment and must be adapted for another environment. The training dataset is not included in this repository.
+
+## Limitations and validation
+
+The current status rule looks for missing-equipment keywords in detected class names. It does not associate each item of equipment with an individual person or establish that a workplace is safe. Detection quality depends on the supplied model, lighting, camera position, and dataset coverage.
+
+Event messages are shown in memory; they are not a persistent audit log. No measured accuracy or frame-rate claim is made here. The source and entry points were reviewed for this documentation update; the webcam application and training notebook were not rerun.
